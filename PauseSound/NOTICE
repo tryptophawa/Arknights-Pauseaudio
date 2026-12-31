@@ -1,0 +1,15 @@
+暂停喵音频版 · PauseMeow Audio 0.1.0
+
+独立维护的衍生版本。2027-01-01 对原生编辑器、音频处理、导出、组件准备、界面、配色和构建流程进行了修改。本项目与上游作者、游戏厂商无隶属关系。
+
+本项目的新增代码及修改按 GNU Affero General Public License 第 3 版（仅此版本，AGPL-3.0-only）授权。全文见根目录 LICENSE。本软件按原样提供，担保和责任范围见该许可第 15 至 17 条。完整项目源码和构建说明随同版本的 source.zip 一起提供。
+
+上游 PauseMeow v0.4.0
+Copyright (c) 2026 muimuiYoHo · MIT
+https://github.com/muimuiYoHo/PauseMeow/tree/3070fb2a1b6842a874c6f6421e46290515003868
+上游原有部分的 MIT 声明、字体和 HUD 图像来源见 licenses 目录。
+HUD 模板的上游来源为 liemark/arknight-auto-editing，Copyright (c) 2026 liemark。
+Noto 字体子集使用 SIL Open Font License 1.1。字体许可也可在帮助菜单查看。
+
+运行库和第三方组件各自保留其许可。Windows 包不含 FFmpeg、FFprobe、NVIDIA 运行库或游戏音效库。用户可选择下载外部组件。
+用户的录屏、游戏资源、音效模板与导出作品不在本项目代码授权范围内。项目没有内置游戏音效下载服务。请仅使用获准处理的素材。

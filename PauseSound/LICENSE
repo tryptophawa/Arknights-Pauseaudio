@@ -1,0 +1,8 @@
+PauseMeow Audio 0.1.0
+SPDX-License-Identifier: AGPL-3.0-only
+
+本项目新增的音频代码、编辑器修改和构建脚本采用 GNU Affero General Public
+License 第 3 版（仅此版本）。完整条款见 licenses/AGPL-3.0-only.txt。
+上游代码、字体、图标、模板和第三方依赖各自保留其许可。详见 NOTICE。
+
+本地旧原型中的 detector/ 沿用其自身许可，未纳入本次发布。

@@ -1,0 +1,39 @@
+本文件说明「暂停喵」二进制与源码中包含的第三方素材及其授权。
+软件本体采用 [MIT](LICENSE) 授权。
+
+1. HUD 识别模板（`assets/*.png`）—— 来自上游开源项目
+
+暂停喵的暂停识别靠比对游戏 HUD 图标。这些模板图取自同为 MIT 授权的开源项目明日方舟可视化剪暂停与变速工具（arknight-auto-editing）：
+https://github.com/liemark/arknight-auto-editing（MIT，Copyright (c) 2026 liemark）
+
+1倍.png → templates_1x/Screenshot_20251103-024931.png
+2倍.png → templates_2x/Screenshot_20251103-024858.png
+继续.png → templates_play/Screenshot_20251103-024858.png
+暂停.png → 由截图裁出放大
+
+按 MIT 条款,以上素材在此保留其原始版权声明与许可。其余暂停识别相关的实现（定点 NCC 匹配、判据、跳帧与继承、段构建等）均为本项目独立重写，详见 文档/算法说明.md
+
+2. 内嵌字体（cjk.ttf）
+
+中文字形子集，来自 Noto Sans SC / Noto Sans Symbols 2 / Noto Emoji，授权为 **SIL Open Font License 1.1**。
+
+- 完整许可文本：已内联进程序（帮助 → 关于字体）
+- 处理方式：从完整字体裁剪子集只保留UI实际用到的字形，未修改字形本身。
+- 目的：不依赖 Windows 的微软雅黑等系统字体。
+
+3. Rust 依赖
+
+eframe / egui / winit / glow：UI与窗口（MIT / Apache-2.0）
+rfd：原生文件对话框 / 崩溃弹窗（MIT / Apache-2.0）
+ureq（rustls）：下载定制 ffmpeg（TLS）（MIT / Apache-2.0）
+
+依赖树与精确版本见 Cargo.lock。
+
+4. 外部依赖组件
+
+FFmpeg —— 本工具通过命令行调用其完成解码与编码；
+
+5. 字体/图标的生成工具说明
+
+开发工具/make_font_subset.py用于从 Noto 原始字体生成 assets/cjk.ttf 子集；
+运行它需要自行下载 Noto 字体（OFL 1.1），本仓库不分发未裁剪的原始字体。
