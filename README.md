@@ -1,10 +1,14 @@
 # 暂停喵音频版 0.1.0
 
-给原片匹配自备音效，编辑单声，再按剪暂停或变速后的画面重放。想直接使用软件请下载同版本的 Windows x64 便携包。操作步骤见[使用说明](使用说明.md)和[模板准备指南](PauseSound/docs/准备模板.md)。
+给原片匹配自备音效，编辑单模板，再按剪暂停或变速后的画面重放。想直接使用软件请下载同版本的 Windows x64 便携包。操作步骤见[使用说明](使用说明.md)和[模板准备指南](PauseSound/docs/准备模板.md)。
+
+注：必须自己找明日方舟的音频模板库，至于这个模板库怎么来我就不知道了
 
 ## 从源码构建
 
-这是完整的源码树，不需要再次下载上游或打补丁。构建机器使用 Windows x64、Rust MSVC 1.100.0、Visual Studio 2022 Build Tools（含 C++ 工具和 Windows SDK）、CPython 3.13.7 x64。建议解压到可以写入的英文短路径。下面在项目根目录使用 PowerShell。
+这是完整的源码树，如果你是日常使用，不需要再次下载上游或打补丁。
+
+构建机器使用 Windows x64、Rust MSVC 1.100.0、Visual Studio 2022 Build Tools（含 C++ 工具和 Windows SDK）、CPython 3.13.7 x64。建议解压到可以写入的英文短路径（不过我的机器上中文的也没问题）。然后在项目根目录使用 PowerShell。
 
 ```powershell
 py -3.13 -m venv .venv
