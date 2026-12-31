@@ -1,0 +1,16 @@
+**/__pycache__/
+*.pyc
+*.dll
+*.exe
+*.pdb
+**/target/
+**/scratch/
+**/dist/
+*.zip
+*.wav
+*.mp4
+*.ogg
+*.npz
+*.MuiSave
+.venv/
+release/
