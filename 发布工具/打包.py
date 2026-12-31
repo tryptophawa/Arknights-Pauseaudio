@@ -107,7 +107,8 @@ def package(exe,bridge,out):
     for f in ('waveform_scan.dll','pitch_scan.dll'):
         if (PS/f).is_file():runtime['PauseSound/_internal/'+f]=PS/f
     runtime['bin/说明.txt']='可选离线安装位置。请将配套的 ffmpeg.exe 与 ffprobe.exe 放在此处，然后重新检测。\n'
-    source={**common,'README.md':front('README.md'),'使用说明.md':manual()}
+    source={**common,'README.md':front('README.md'),'使用说明.md':manual(),
+            '测试样例.md':ROOT/'测试样例.md','.gitignore':ROOT/'.gitignore'}
     for folder,patterns in [(PM,('src/**/*.rs','assets/*','Cargo.lock','Cargo.toml','build.rs','LICENSE','第三方素材与依赖声明.md')),
                             (PS,('*.py','*.cu','build_cuda.cmd','build_pitch.cmd','tests/*.py','docs/原版界面使用说明.md','docs/原版音频规则.md','docs/准备模板.md','docs/固定帧率.md','requirements.txt','licenses/AGPL-3.0-only.txt','licenses/Apache-2.0.txt','LICENSE')),
                             (HERE,('打包.py','NOTICE','先看这里.txt','更新说明.md','build-requirements.txt'))]:
@@ -122,7 +123,6 @@ def package(exe,bridge,out):
     # The manual also lives in the source subdirectory, with different relative links.
     source['PauseSound/docs/原版界面使用说明.md']=(PS/'docs/原版界面使用说明.md').read_text(encoding='utf8').replace(
         '](PauseSound/','](../').replace('](LICENSE)','](../../LICENSE)').replace('](NOTICE)','](../../NOTICE)')
-    source['.gitignore']='**/__pycache__/\n*.pyc\n*.dll\n*.exe\n*.pdb\n**/target/\n**/scratch/\n**/dist/\n*.zip\n*.wav\n*.mp4\n*.ogg\n*.npz\n*.MuiSave\n.venv/\nrelease/\n'
     out.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(dir=out) as temp:
         t=Path(temp)

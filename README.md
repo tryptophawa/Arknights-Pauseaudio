@@ -35,6 +35,8 @@ cargo test --manifest-path PauseMeow-Audio/Cargo.toml --release --locked
 .\.venv\Scripts\python.exe -m unittest discover -s PauseSound/tests -v
 ```
 
+想单独试一遍重叠音效识别和剪点对齐，可以[生成 4 秒测试样例](测试样例.md)。脚本会在本机生成视频、四个独立模板和预期结果，无需游戏文件。
+
 生成便携包、全量源码包、校验值和发布说明。在已构建过的同一台机器运行，打包脚本会离线读取 Cargo 本地缓存和 Python 安装包中的许可文件。
 
 ```powershell

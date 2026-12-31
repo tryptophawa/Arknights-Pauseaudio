@@ -14,3 +14,6 @@
 *.MuiSave
 .venv/
 release/
+native-dist/
+PauseMeow-Audio/collect_cipher.txt
+*.mov
