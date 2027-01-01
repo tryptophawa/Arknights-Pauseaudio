@@ -205,22 +205,7 @@ pub enum 跳帧判据 {
 #[derive(Clone)]
 pub struct Cfg {
 
-    pub freeze_diff: f32,
-
-    pub hud_thresh: f32,
-
-    pub min_seg: usize,
-
-    pub keep_head: usize,
-    pub keep_tail: usize,
-
-    pub 删除无效暂停: bool,
-
-    pub 跳跃暂停反向缓冲: bool,
-
-    pub use_hud: bool,
-
-    pub per_frame: bool,
+    pub pause: crate::preset::Pause,
 
     pub skip: usize,
 
@@ -257,17 +242,7 @@ impl Default for Cfg {
     fn default() -> Self {
 
         Self {
-            freeze_diff: 0.05,
-            hud_thresh: 0.85,
-            min_seg: 3,
-            keep_head: 4,
-            keep_tail: 4,
-
-            删除无效暂停: true,
-            跳跃暂停反向缓冲: true,
-            use_hud: true,
-            per_frame: true,
-
+            pause: crate::preset::active().pause,
             skip: 2,
 
             跳帧判据: 跳帧判据::状态窗口,
@@ -598,8 +573,8 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
         }
 
         // PauseSound: select one HUD geometry for every analysis worker.
-        let layout = if cfg.use_hud {
-            match decode::HudLayout::probe(&ffmpeg, &video, total, fps, cfg.hud_thresh) {
+        let layout = if cfg.pause.use_hud {
+            match decode::HudLayout::probe(&ffmpeg, &video, total, fps, cfg.pause.hud_threshold) {
                 Ok((selected, votes)) => {
                     码::记日志(码::分析进度快照, format!("HUD 布局 {selected:?}，抽样票数 {votes:?}"));
                     selected
@@ -673,7 +648,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
             窗口: cfg.skip,
             判据: cfg.跳帧判据,
             子步长: cfg.跳帧子步长,
-            冻结阈值: cfg.freeze_diff,
+            冻结阈值: cfg.pause.freeze_diff,
         };
         let 跳帧判据文案 = match cfg.跳帧判据 {
             crate::engine::跳帧判据::状态窗口 => "帧状态",
@@ -737,7 +712,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
 
         if 合并链用 {
             let t = Instant::now();
-            let det = if cfg.use_hud {
+            let det = if cfg.pause.use_hud {
                 match hud::Detector::载入检测器(ncc档) {
                     Ok(d) => Some(d),
                     Err(e) => {
@@ -755,8 +730,8 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
                 n => n,
             };
 
-            if cfg.分片段数 > 1 && !(cfg.use_hud && 池线程 >= 2 && total.is_some()) {
-                let 因 = if !cfg.use_hud {
+            if cfg.分片段数 > 1 && !(cfg.pause.use_hud && 池线程 >= 2 && total.is_some()) {
+                let 因 = if !cfg.pause.use_hud {
                     "HUD 判断已关（段版依赖 NCC 池化）"
                 } else if 池线程 < 2 {
                     "工作池已关（段版需要池化）"
@@ -771,7 +746,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
             }
 
             let mut 段版成 = false;
-            if cfg.分片段数 > 1 && cfg.use_hud && 池线程 >= 2 {
+            if cfg.分片段数 > 1 && cfg.pause.use_hud && 池线程 >= 2 {
                 if let Some(总) = total {
                     段版成 = 跑段版(
                         &共享状态,
@@ -805,7 +780,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
                 if cfg.skip > 0 {
                     码::记日志(码::分析进度快照, crate::log_text::拼装日志_跳帧统计(cfg.skip, diffs.len(), 实算));
                 }
-                if cfg.use_hud {
+                if cfg.pause.use_hud {
                     码::记日志(码::分析进度快照, crate::log_text::拼装日志_HUD完成(hud.len()));
                 }
             } else {
@@ -844,7 +819,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
                 if cfg.skip > 0 {
                     码::记日志(码::分析进度快照, crate::log_text::拼装日志_跳帧统计(cfg.skip, diffs.len(), 实算));
                 }
-                if cfg.use_hud {
+                if cfg.pause.use_hud {
                     码::记日志(码::分析进度快照, crate::log_text::拼装日志_HUD完成(hud.len()));
             }
             }
@@ -873,7 +848,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
                     );
                     码::记日志(码::分析进度快照, crate::log_text::拼装日志_单遍耗时(crate::log_text::阶段名_帧差, t.elapsed().as_secs_f32()));
                 });
-                let hud线程 = if cfg.use_hud {
+                let hud线程 = if cfg.pause.use_hud {
                     Some(s.spawn(|| {
 
                         match hud::Detector::载入检测器(ncc档) {
@@ -922,7 +897,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
                 码::记日志(码::混合档掩码失效, "");
             }
 
-            if cfg.use_hud && !hud.is_empty() && hud.len() != diffs.len() {
+            if cfg.pause.use_hud && !hud.is_empty() && hud.len() != diffs.len() {
                 码::记日志(码::HUD帧数不符, crate::log_text::拼装日志_HUD帧数不符(hud.len(), diffs.len()));
                 hud.clear();
             }
@@ -949,10 +924,10 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
             }
         }
 
-        let 流水线 = cfg.流水线 && cfg.use_hud && !并行 && !合并链用;
+        let 流水线 = cfg.流水线 && cfg.pause.use_hud && !并行 && !合并链用;
 
         if cfg.流水线 && !流水线 && !合并链用 {
-            let 因 = if !cfg.use_hud {
+            let 因 = if !cfg.pause.use_hud {
                 "HUD 检测已关，没有第 2 遍可重叠"
             } else {
                 "两遍并行占着"
@@ -1039,7 +1014,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
 
         let 实算 = 已分析.iter().filter(|b| **b).count();
 
-        if cfg.use_hud && !并行 && !流水线 && !合并链用 {
+        if cfg.pause.use_hud && !并行 && !流水线 && !合并链用 {
 
             if cfg.工作池 >= 2 {
                 let t = Instant::now();
@@ -1089,7 +1064,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
             码::记日志(码::微型签名不可用, "");
         }
         let mut states = classify::classify(&diffs, &hud, &签名, &cfg);
-        let segments = classify::build_segments(&mut states, &diffs, &hud, &签名, &cfg);
+        let segments = classify::build_segments(&mut states, &diffs, &hud, &签名, &cfg, fps);
 
         if !segments.is_empty() {
             let mut cnt = std::collections::BTreeMap::new();
@@ -1132,7 +1107,7 @@ pub fn spawn_real(共享状态: Arc<Mutex<Shared>>, video: String, ffmpeg: Strin
             签名: 签名.clone(),
             source: video.clone(),
             elapsed_ms,
-            used_hud: cfg.use_hud,
+            used_hud: cfg.pause.use_hud,
             实算,
             响度,
         });

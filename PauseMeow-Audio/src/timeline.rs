@@ -542,7 +542,7 @@ pub fn show(
 
             let hud_line = match a.hud.get(f) {
                 Some(h) => {
-                    let t = crate::engine::Cfg::default().hud_thresh;
+                    let t = crate::engine::Cfg::default().pause.hud_threshold;
                     crate::ui_text::悬停_HUD行(h.describe(t), h.btn_pause, h.btn_run, h.spd1, h.spd2)
                 }
                 None => String::new(),

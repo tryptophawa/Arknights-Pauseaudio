@@ -630,14 +630,14 @@ impl App {
             analysis: None,
             timeline: TimelineState::default(),
             selftest: SelfTest::new(),
-            freeze_diff: d.freeze_diff,
-            hud_thresh: d.hud_thresh,
-            最短段: d.min_seg as u32,
-            keep_frames: d.keep_head as u32,
-            删除无效暂停: d.删除无效暂停,
-            跳跃暂停反向缓冲: d.跳跃暂停反向缓冲,
-            use_hud: d.use_hud,
-            per_frame: d.per_frame,
+            freeze_diff: d.pause.freeze_diff,
+            hud_thresh: d.pause.hud_threshold,
+            最短段: d.pause.min_frames as u32,
+            keep_frames: d.pause.buffer_frames as u32,
+            删除无效暂停: d.pause.delete_invalid,
+            跳跃暂停反向缓冲: d.pause.detect_jump,
+            use_hud: d.pause.use_hud,
+            per_frame: d.pause.per_frame,
             skip: d.skip,
 
             编码效率: 0,
@@ -1008,16 +1008,17 @@ impl App {
 
     fn 构建引擎配置(&self, _fps: f32) -> engine::Cfg {
         engine::Cfg {
-            freeze_diff: self.freeze_diff,
-            hud_thresh: self.hud_thresh,
-            min_seg: self.最短段 as usize,
-
-            keep_head: self.keep_frames as usize,
-            keep_tail: self.keep_frames as usize,
-            删除无效暂停: self.删除无效暂停,
-            跳跃暂停反向缓冲: self.跳跃暂停反向缓冲,
-            use_hud: self.use_hud,
-            per_frame: self.per_frame,
+            pause: crate::preset::Pause {
+                freeze_diff: self.freeze_diff,
+                hud_threshold: self.hud_thresh,
+                min_frames: self.最短段 as usize,
+                buffer_frames: self.keep_frames as usize,
+                delete_invalid: self.删除无效暂停,
+                detect_jump: self.跳跃暂停反向缓冲,
+                use_hud: self.use_hud,
+                per_frame: self.per_frame,
+                ..crate::preset::active().pause
+            },
             skip: self.skip.min(3),
 
             跳帧判据: engine::跳帧判据::状态窗口,
@@ -1106,9 +1107,9 @@ impl App {
         let fps = 30.0f32;
         let cfg = self.构建引擎配置(fps);
         码::记日志(码::启动参数快照, T::拼装日志_判据参数(
-                cfg.freeze_diff,
-                cfg.hud_thresh,
-                if cfg.per_frame { T::模式_逐帧 } else { T::模式_段级 },
+                cfg.pause.freeze_diff,
+                cfg.pause.hud_threshold,
+                if cfg.pause.per_frame { T::模式_逐帧 } else { T::模式_段级 },
             ));
 
         self.源信息 = Some(engine::decode::probe_source_video(&ff, path));

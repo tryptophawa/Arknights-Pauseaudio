@@ -152,6 +152,7 @@ fn cancelled(cancel:&AtomicBool)->Result<(),String> {
 
 pub(crate) fn audio_command(program:&Path,ff:&str)->Result<Command,String>{
     let mut audio=command(program);
+    audio.env("PAUSEMEOW_PRESET_JSON", &crate::preset::active().snapshot);
     let pair=crate::engine::media_tools::find(ff).ok_or("请到音频页下载配套的 FFmpeg 和 FFprobe，或将两者放进程序旁的 bin 文件夹。")?;
     if let Some(bin)=Path::new(&pair).parent().filter(|p|!p.as_os_str().is_empty()) {
         let old=std::env::var_os("PATH").unwrap_or_default();

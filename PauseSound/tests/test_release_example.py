@@ -55,12 +55,7 @@ class ReleaseExample(unittest.TestCase):
     def test_recognize_retime_preview_and_export_audio(self):
         self.enterContext(patch.object(sys, "path", [str(SOUND), *sys.path]))
         import native_bridge as bridge
-        import pipeline
-
-        # The desktop build installs native_rules.py under the name sound_rules.py.
-        with tempfile.TemporaryDirectory() as tmp, patch.object(
-            pipeline, "RULES", SOUND / "native_rules.py"
-        ), patch.object(bridge, "emit"):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(bridge, "emit"):
             folder = Path(tmp) / "重叠音效"
             generate(folder)
             args = argparse.Namespace(

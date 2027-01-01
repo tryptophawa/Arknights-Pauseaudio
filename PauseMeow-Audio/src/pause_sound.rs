@@ -35,14 +35,10 @@ pub fn save(s: &Settings) -> Result<(), String> {
         .map_err(|e|format!("无法保存音频设置，{e}"))
 }
 
-pub fn rules_path() -> PathBuf {
-    crate::paths::exe旁().join("PauseSound").join("sound_rules.py")
-}
-
 // v2 adds speed overrides and single-event playback. A running v1 recognition
 // must keep its original executable while a newer editor is installed.
 pub fn bridge_path() -> PathBuf {
-    rules_path().with_file_name("PauseSoundBridge-v2.exe")
+    crate::paths::exe旁().join("PauseSound").join("PauseSoundBridge-v2.exe")
 }
 
 pub(crate) fn parse_speeds(s:&str) -> Result<Vec<(f64,f64,f64)>,String> {
@@ -63,7 +59,7 @@ pub fn options(s: &Settings) -> Result<Option<音频桥选项>,String> {
     if !s.enabled {return Ok(None);}
     let 变速 = parse_speeds(&s.speeds)?;
     let 程序 = bridge_path();
-    if !程序.is_file() || !rules_path().is_file() {
+    if !程序.is_file() {
         return Err("音频组件缺失，请把 PauseSound 文件夹和暂停喵程序放在一起".into());
     }
     let (flag,path) = if !s.events.trim().is_empty() {

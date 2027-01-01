@@ -60,7 +60,7 @@ impl App {
             if let Some(s)=&self.sound_editor.session {
                 ui.label(format!("保留 {} 声，已删除 {} 声",s.count(),s.events.len()-s.count()))
                     .on_hover_text(self.pause_sound.events.as_str());
-                ui.small(format!("未剪处保留原声，剪点处整组重建。最低响度 {:.1} dBFS。",s.changes.min_dbfs));
+                ui.small(format!("剪辑预设「{}」，最低响度 {:.1} dBFS。",crate::preset::active().name,s.changes.min_dbfs));
                 if !self.pause_sound.speeds.is_empty(){
                     ui.small(format!("变速区间  {}",self.pause_sound.speeds));
                 }

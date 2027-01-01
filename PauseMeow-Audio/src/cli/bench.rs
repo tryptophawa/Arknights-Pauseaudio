@@ -32,9 +32,9 @@ pub(crate) fn run_bench(path: &str) -> eframe::Result<()> {
     }
     println!(
         "判据    = 帧差<{} AND 大按钮=▶ AND 倍速图标在（阈值 {}，逐帧={}，跳帧窗口={}，跳帧判据={:?}，抽样步长 k={}，软解线程={}，解码硬件={} · 计算硬件={}，工作池={}）\n",
-        cfg.freeze_diff,
-        cfg.hud_thresh,
-        cfg.per_frame,
+        cfg.pause.freeze_diff,
+        cfg.pause.hud_threshold,
+        cfg.pause.per_frame,
         cfg.skip,
         cfg.跳帧判据,
         cfg.跳帧子步长,
@@ -45,7 +45,7 @@ pub(crate) fn run_bench(path: &str) -> eframe::Result<()> {
             cfg.工作池.to_string()
         } else if cfg.工作池 == 1 {
             "关（手动）".to_owned()
-        } else if cfg.合并链 && cfg.use_hud {
+        } else if cfg.合并链 && cfg.pause.use_hud {
 
             format!("自动({})", engine::hw::自动池线程(cfg.cpu线程))
         } else {
@@ -176,7 +176,7 @@ pub(crate) fn run_matrix(path: &str) -> eframe::Result<()> {
     println!("[算法验证] 跳帧判据矩阵");
     println!("  视频   = {path}");
     println!("  ffmpeg = {ff}");
-    println!("  判据   = 帧差<{} AND 大按钮=▶ AND 倍速图标在（阈值 {}）", engine::Cfg::default().freeze_diff, engine::Cfg::default().hud_thresh);
+    println!("  判据   = 帧差<{} AND 大按钮=▶ AND 倍速图标在（阈值 {}）", engine::Cfg::default().pause.freeze_diff, engine::Cfg::default().pause.hud_threshold);
     println!();
 
     let 表 = vec![

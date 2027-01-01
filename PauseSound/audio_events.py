@@ -134,7 +134,7 @@ def playback_wave(folder, event, library):
     return sum_parts(folder,event)
 
 
-def prepare(folder, settings, *, receipt=False, progress=None):
+def prepare(folder, settings, *, receipt=False, progress=None, merge_similar=True):
     """Stable leader IDs. The loader, preview and export use identical decisions."""
     doc = json.loads((folder/'events.json').read_text(encoding='utf8'))
     arr = [dict(e, manual=False) for e in doc['events'] if e['status']=='已匹配']
@@ -164,15 +164,24 @@ def prepare(folder, settings, *, receipt=False, progress=None):
         x = wave(folder/e['file'],folder)
         e['start'] = e['sample']/SR
         e['end'] = (e['sample']+len(x))/SR
-        recent = [(g,y) for g,y in recent if e['sample']-g[0]['sample'] <= COINCIDENCE]
-        match = next((g for g,y in recent if e['id'] not in separate and g[0]['id'] not in separate
-                      and e['sample']-g[0]['sample'] < len(y) and similar(x,y)), None)
+        # Do not hide an independently edited ID when returning to a merging preset.
+        match = None
+        if merge_similar and e['id'] not in separate:
+            recent = [(g,y) for g,y in recent if e['sample']-g[0]['sample'] <= COINCIDENCE]
+            for g,y in recent:
+                if e['sample']-g[0]['sample'] >= len(y) or not similar(x,y):
+                    continue
+                if edits and str(max(e['id'], min(item['id'] for item in g))) in edits:
+                    continue
+                match = g
+                break
         if match is not None:
             match.append(e)
         else:
             e['level_dbfs'] = level(x)
             groups.append([e])
-            recent.append((groups[-1], x))
+            if merge_similar and e['id'] not in separate:
+                recent.append((groups[-1], x))
     speed_choice.attach_history(folder,arr)
     sizes={}
     events = []

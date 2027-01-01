@@ -1,12 +1,15 @@
 //! 四态判定喵 暂停还是没暂停看这里
 
 use crate::engine::decode::签名相邻差;
+use crate::preset::Cut;
 use crate::engine::{hud::HudState, Cfg, Segment, FRAME_AUTO_DEL, FRAME_NORMAL};
+
+mod operation;
 
 pub fn classify(diffs: &[f32], hud: &[HudState], 签名: &[u8], cfg: &Cfg) -> Vec<u8> {
     let n = diffs.len();
     let mut out = vec![FRAME_NORMAL; n];
-    if n == 0 {
+    if n == 0 || !cfg.pause.enabled {
         return out;
     }
     let hud_ok = hud.len() == n;
@@ -14,9 +17,9 @@ pub fn classify(diffs: &[f32], hud: &[HudState], 签名: &[u8], cfg: &Cfg) -> Ve
     let 签名可用 = 签名.len() >= n * crate::engine::decode::签名字节;
     let 冻 = |i: usize| -> bool {
         if 签名可用 {
-            签名相邻差(签名, i).map_or(diffs[i] < cfg.freeze_diff, |d| d < 冻差_相邻)
+            签名相邻差(签名, i).map_or(diffs[i] < cfg.pause.freeze_diff, |d| d < cfg.pause.signature_diff)
         } else {
-            diffs[i] < cfg.freeze_diff
+            diffs[i] < cfg.pause.freeze_diff
         }
     };
 
@@ -25,18 +28,18 @@ pub fn classify(diffs: &[f32], hud: &[HudState], 签名: &[u8], cfg: &Cfg) -> Ve
             if !冻(i) {
                 return false;
             }
-            if !cfg.use_hud {
+            if !cfg.pause.use_hud {
                 return true;
             }
             if !hud_ok {
                 return false;
             }
             let h = &hud[i];
-            h.paused(cfg.hud_thresh) && h.has_speed(cfg.hud_thresh)
+            h.paused(cfg.pause.hud_threshold) && h.has_speed(cfg.pause.hud_threshold)
         })
         .collect();
 
-    if cfg.per_frame {
+    if cfg.pause.per_frame {
         for i in 0..n {
             if cond[i] {
                 out[i] = FRAME_AUTO_DEL;
@@ -50,10 +53,10 @@ pub fn classify(diffs: &[f32], hud: &[HudState], 签名: &[u8], cfg: &Cfg) -> Ve
             if !冻(i) {
                 return false;
             }
-            if !cfg.use_hud {
+            if !cfg.pause.use_hud {
                 return true;
             }
-            hud_ok && hud[i].paused(cfg.hud_thresh)
+            hud_ok && hud[i].paused(cfg.pause.hud_threshold)
         })
         .collect();
 
@@ -78,10 +81,6 @@ pub fn classify(diffs: &[f32], hud: &[HudState], 签名: &[u8], cfg: &Cfg) -> Ve
 }
 
 const 冻结差: f32 = 0.6;
-
-const 冻差_相邻_段: f32 = 0.3;
-
-const 冻差_相邻: f32 = 0.12;
 
 const 边门槛_最小: usize = 4;
 
@@ -269,17 +268,24 @@ pub fn build_segments(
     hud: &[HudState],
     签名: &[u8],
     cfg: &Cfg,
+    fps: f32,
 ) -> Vec<Segment> {
 
-    let 删无效 = cfg.删除无效暂停 && std::env::var_os("ZT_NO_INVALID").is_none();
-    let 跳暂停 = cfg.跳跃暂停反向缓冲 && std::env::var_os("ZT_NO_JUMP").is_none();
+    let 删无效 = cfg.pause.delete_invalid && std::env::var_os("ZT_NO_INVALID").is_none();
+    let 跳暂停 = cfg.pause.detect_jump && std::env::var_os("ZT_NO_JUMP").is_none();
     let n = states.len();
     let mut segs = Vec::new();
-    if n == 0 {
+    if n == 0 || !cfg.pause.enabled {
         return segs;
     }
-    let keep_h = cfg.keep_head;
-    let keep_t = cfg.keep_tail;
+    let policy = |kind| match kind {
+        段类型::跳跃 | 段类型::跳跃核心 => cfg.pause.jump,
+        段类型::行为 | 段类型::行为核心 => cfg.pause.action,
+        段类型::杂鱼 => cfg.pause.other,
+        _ => Cut::Delete,
+    };
+    let keep_h = cfg.pause.buffer_frames;
+    let keep_t = cfg.pause.buffer_frames;
     let 边门槛 = (keep_h + keep_t).max(边门槛_最小);
     let 碎片上限 = keep_h.max(keep_t).max(1);
     let hud_ok = hud.len() == n;
@@ -301,6 +307,9 @@ pub fn build_segments(
         states[i] == FRAME_AUTO_DEL
             || (跳暂停 && hud_ok && hud[i].btn_pause >= 跳跃_按钮线 && hud[i].btn_run <= 跳跃_运行线)
     };
+    if let Some(op) = cfg.pause.operation.filter(|_| cfg.pause.use_hud && hud_ok && 跳暂停) {
+        return operation::plan(states, diffs, hud, 签名, cfg, op, fps, 删无效, 收集候选);
+    }
     let mut i = 0usize;
     let mut 上段止 = 0usize;
     while i < n {
@@ -329,7 +338,7 @@ pub fn build_segments(
 
         let len = e - s;
 
-        if len < cfg.min_seg.max(最短段_下限) {
+        if len < cfg.pause.min_frames.max(最短段_下限) {
             置为保留(states, s, e);
             continue;
         }
@@ -345,7 +354,7 @@ pub fn build_segments(
         let 冻 = |k: usize| -> bool {
             if 签名可用 {
                 签名相邻差(签名, k).map_or(diffs.get(k).copied().unwrap_or(0.0) < 冻结差, |d| {
-                    d < 冻差_相邻_段
+                    d < cfg.pause.segment_diff
                 })
             } else {
                 diffs.get(k).copied().unwrap_or(0.0) < 冻结差
@@ -416,7 +425,7 @@ pub fn build_segments(
                 start: s,
                 end: e,
                 boundary_diff: bd,
-                gradient: bd < cfg.freeze_diff * 5.0,
+                gradient: bd < cfg.pause.freeze_diff * 5.0,
                 keep_head: 头,
                 keep_tail: 尾,
                 类型,
@@ -436,37 +445,34 @@ pub fn build_segments(
             缓推(&mut segs, 段类型::无效, 0, 0);
             continue;
         }
-        if 删无效 && !双边冻 && (a >= 边门槛 || b >= 边门槛) {
-
-            let 头无效 = a >= 边门槛;
-            let (核心s, 核心e) = if 头无效 { (s + a, e) } else { (s, e - b) };
-            置为删除(states, s, e);
-            置为保留(states, 核心s, (核心s + keep_h).min(核心e));
-            置为保留(states, 核心e.saturating_sub(keep_t).max(核心s), 核心e);
-            let 类型 = if 状态变 || cross.map_or(false, |c| c >= 交叉_大) {
-                段类型::跳跃核心
-            } else {
-                段类型::行为核心
-            };
-            缓推(&mut segs, 类型, keep_h, keep_t);
-            continue;
-        }
-
-        if len <= keep_h + keep_t {
-            置为保留(states, s, e);
-            continue;
-        }
-        let 类型 = if 状态变 {
+        // For a one-sided freeze, trim around the active core as before.
+        let 核心 = 删无效 && !双边冻 && (a >= 边门槛 || b >= 边门槛);
+        let 大跳变 = cross.is_some_and(|c| c >= 交叉_大);
+        let 类型 = if 核心 {
+            if 状态变 || 大跳变 { 段类型::跳跃核心 } else { 段类型::行为核心 }
+        } else if 状态变 {
             段类型::跳跃
-        } else if 双边冻 || cross.map_or(false, |c| c >= 交叉_大) {
+        } else if 双边冻 || 大跳变 {
             段类型::杂鱼
         } else {
             段类型::行为
         };
-        置为删除(states, s, e);
-        置为保留(states, s, (s + keep_h).min(e));
-        置为保留(states, e.saturating_sub(keep_t).max(s), e);
-        缓推(&mut segs, 类型, keep_h, keep_t);
+        match policy(类型) {
+            Cut::Keep => 置为保留(states, s, e),
+            Cut::Delete => {
+                置为删除(states, s, e);
+                缓推(&mut segs, 类型, 0, 0);
+            }
+            Cut::Trim if !核心 && len <= keep_h + keep_t => 置为保留(states, s, e),
+            Cut::Trim => {
+                let lo = if 核心 && a >= 边门槛 { s + a } else { s };
+                let hi = if 核心 && b >= 边门槛 { e - b } else { e };
+                置为删除(states, s, e);
+                置为保留(states, lo, (lo + keep_h).min(hi));
+                置为保留(states, hi.saturating_sub(keep_t).max(lo), hi);
+                缓推(&mut segs, 类型, keep_h, keep_t);
+            }
+        }
     }
     segs
 }
@@ -525,15 +531,15 @@ pub fn stats(
     let is_del = |s: u8| s == FRAME_AUTO_DEL || s == crate::engine::FRAME_MANUAL_DEL;
     let deleted = states.iter().filter(|s| is_del(**s)).count();
     let misdelete = 结构性误删(diffs, states, segments, 签名);
-    let frozen = diffs.iter().filter(|d| **d < cfg.freeze_diff).count();
+    let frozen = diffs.iter().filter(|d| **d < cfg.pause.freeze_diff).count();
     let mut paused = 0;
     let mut paused_free = 0;
     let mut paused_busy = 0;
     if hud.len() == n {
         for h in hud {
-            if h.paused(cfg.hud_thresh) {
+            if h.paused(cfg.pause.hud_threshold) {
                 paused += 1;
-                if h.has_speed(cfg.hud_thresh) {
+                if h.has_speed(cfg.pause.hud_threshold) {
                     paused_free += 1;
                 } else {
                     paused_busy += 1;
@@ -600,7 +606,7 @@ mod tests {
         for k in 20..40 {
             st[k] = FRAME_AUTO_DEL;
         }
-        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg);
+        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg, 60.0);
         assert_eq!(segs.len(), 1);
         assert_eq!((segs[0].start, segs[0].end), (20, 40));
         assert_eq!(segs[0].类型, 段类型::无效);
@@ -632,7 +638,7 @@ mod tests {
         for k in 20..62 {
             st[k] = FRAME_AUTO_DEL;
         }
-        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg);
+        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg, 60.0);
         assert_eq!(segs.len(), 1);
         assert_eq!(segs[0].类型, 段类型::无效外壳);
         assert_eq!((segs[0].keep_head, segs[0].keep_tail), (0, 0));
@@ -665,7 +671,7 @@ mod tests {
         for k in 20..62 {
             st[k] = FRAME_AUTO_DEL;
         }
-        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg);
+        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg, 60.0);
         assert_eq!(segs.len(), 1);
         assert_eq!(segs[0].类型, 段类型::杂鱼, "双边冻 + cross 大 → 杂鱼");
         assert_eq!((segs[0].keep_head, segs[0].keep_tail), (4, 4));
@@ -704,7 +710,7 @@ mod tests {
         for k in 20..80 {
             st[k] = FRAME_AUTO_DEL;
         }
-        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg);
+        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg, 60.0);
         assert_eq!(segs.len(), 1);
         assert_eq!(segs[0].类型, 段类型::行为核心);
 
@@ -734,7 +740,7 @@ mod tests {
         for k in 30..50 {
             st[k] = FRAME_AUTO_DEL;
         }
-        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg);
+        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg, 60.0);
         assert_eq!(segs.len(), 1);
         assert_eq!(segs[0].类型, 段类型::杂鱼);
         assert!(st[30..34].iter().all(|s| *s == FRAME_NORMAL), "头缓冲");
@@ -761,7 +767,7 @@ mod tests {
             st[k] = FRAME_AUTO_DEL;
         }
 
-        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg);
+        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg, 60.0);
         assert_eq!(segs.len(), 1, "3 帧空洞应桥接成一段");
         assert_eq!((segs[0].start, segs[0].end), (20, 40));
         assert!(
@@ -791,7 +797,7 @@ mod tests {
         }
         let sg: Vec<u8> = Vec::new();
         let mut st = vec![FRAME_NORMAL; n];
-        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg);
+        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg, 60.0);
         assert_eq!(segs.len(), 1);
         assert_eq!((segs[0].start, segs[0].end), (20, 40));
         assert!(st[20..24].iter().all(|s| *s == FRAME_NORMAL), "头缓冲");
@@ -802,7 +808,7 @@ mod tests {
     #[test]
     fn 删除无效开关_关则缓冲() {
         let mut cfg = Cfg::default();
-        cfg.删除无效暂停 = false;
+        cfg.pause.delete_invalid = false;
         let n = 60;
         let mut diffs = vec![3.0f32; n];
         for k in 21..40 {
@@ -814,7 +820,7 @@ mod tests {
         for k in 20..40 {
             st[k] = FRAME_AUTO_DEL;
         }
-        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg);
+        let segs = build_segments(&mut st, &diffs, &hud, &sg, &cfg, 60.0);
         assert_eq!(segs.len(), 1);
         assert_eq!((segs[0].keep_head, segs[0].keep_tail), (4, 4));
         assert!(st[20..24].iter().all(|s| *s == FRAME_NORMAL), "头缓冲保留");
@@ -836,5 +842,26 @@ mod 空输入测试 {
     #[test]
     fn 结构性误删_空输入为0() {
         assert_eq!(结构性误删(&[], &[], &[], &[]), 0);
+    }
+
+    #[test]
+    fn json_policy_controls_detection_and_trimming() {
+        let mut cfg = Cfg::default();
+        cfg.skip = 0;
+        cfg.pause.delete_invalid = false;
+        cfg.pause.use_hud = false;
+        let diff = vec![0.0; 18];
+        cfg.pause.enabled = false;
+        assert_eq!(classify(&diff, &[], &[], &cfg), vec![FRAME_NORMAL; 18]);
+        cfg.pause.enabled = true;
+        cfg.pause.buffer_frames = 2;
+        // Vary only the cut policy on an identical block of candidate frames.
+        let moving = vec![3.0; 18];
+        for (policy, expected) in [(Cut::Keep,0), (Cut::Trim,14), (Cut::Delete,18)] {
+            cfg.pause.action = policy;
+            let mut states = classify(&diff, &[], &[], &cfg);
+            build_segments(&mut states, &moving, &[], &[], &cfg, 60.0);
+            assert_eq!(states.iter().filter(|&&s|s==FRAME_AUTO_DEL).count(), expected);
+        }
     }
 }
