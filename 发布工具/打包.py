@@ -99,7 +99,7 @@ def package(exe,bridge,out):
             '第三方组件.md':front('第三方组件.md'),**licenses()}
     runtime={**common,'PauseMeow.exe':exe,'先看这里.txt':HERE/'先看这里.txt','使用说明.md':manual(),
              'PauseSound/PauseSoundBridge-v2.exe':bridge/'PauseSoundBridge-v2.exe',
-             'PauseSound/sound_rules.py':PS/'native_rules.py','PauseSound/改音频规则.md':PS/'docs/原版音频规则.md',
+             'PauseSound/改音频规则.md':PS/'docs/原版音频规则.md',
              'PauseSound/准备模板.md':PS/'docs/准备模板.md','PauseSound/export_unity_audio.py':PS/'export_unity_audio.py'}
     for f in (bridge/'_internal').rglob('*'):
         if f.is_file() and f.suffix.lower() not in ('.pyc','.pdb'):

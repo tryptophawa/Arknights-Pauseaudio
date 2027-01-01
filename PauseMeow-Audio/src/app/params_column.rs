@@ -380,14 +380,14 @@ impl App {
                 }
                 if 重判 {
                     let d = engine::Cfg::default();
-                    self.freeze_diff = d.freeze_diff;
-                    self.hud_thresh = d.hud_thresh;
-                    self.最短段 = d.min_seg as u32;
-                    self.keep_frames = d.keep_head as u32;
-                    self.删除无效暂停 = d.删除无效暂停;
-                    self.跳跃暂停反向缓冲 = d.跳跃暂停反向缓冲;
-                    self.use_hud = d.use_hud;
-                    self.per_frame = d.per_frame;
+                    self.freeze_diff = d.pause.freeze_diff;
+                    self.hud_thresh = d.pause.hud_threshold;
+                    self.最短段 = d.pause.min_frames as u32;
+                    self.keep_frames = d.pause.buffer_frames as u32;
+                    self.删除无效暂停 = d.pause.delete_invalid;
+                    self.跳跃暂停反向缓冲 = d.pause.detect_jump;
+                    self.use_hud = d.pause.use_hud;
+                    self.per_frame = d.pause.per_frame;
 
                     self.selftest.mark("属性面板重置按钮", "判据组已复位");
                 }

@@ -1,4 +1,4 @@
-"""Build the PauseMeow Audio 0.1.0 editor with its editable audio renderer."""
+"""Build the PauseMeow Audio 0.1.0 editor with data-only editing presets."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
@@ -44,7 +44,6 @@ def build(editor, dest):
         shutil.copy2(target/"release/zanting-miao.exe", dest/"PauseMeow.exe")
         shutil.copy2(editor/"LICENSE",dest/"PauseMeow-MIT.txt")
         shutil.copy2(editor/"第三方素材与依赖声明.md",dest/"上游第三方声明.md")
-        shutil.copy2(here/"native_rules.py", bridge/"sound_rules.py")
         shutil.copy2(here/"export_unity_audio.py", bridge)
         shutil.copy2(here/"LICENSE", bridge)
         (bridge/"licenses").mkdir()

@@ -12,6 +12,7 @@ mod log_codes;
 mod log_text;
 mod paths;
 mod pause_sound;
+mod preset;
 mod audio_edit;
 mod platform;
 mod notify;
@@ -135,6 +136,16 @@ fn main() -> eframe::Result<()> {
         );
     }
 
+    if let Err(e) = preset::init(&args) {
+        let msg = format!("无法加载剪辑预设。\n{e}\n请检查 JSON，或移走 presets/active.json 后重新启动。");
+        eprintln!("{msg}");
+        if !(开发模式 && 命令模式 != "GUI") {
+            rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error)
+                .set_title("剪辑预设无效").set_description(&msg).show();
+        }
+        std::process::exit(2);
+    }
+    码::记日志(码::命令行模式, format!("剪辑预设 {}", preset::active().name));
     let 探针路径 = 日志目录路径.join(".写盘探针");
     let 日志可写 = std::fs::create_dir_all(&日志目录路径).is_ok()
         && std::fs::OpenOptions::new()

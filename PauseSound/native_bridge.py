@@ -9,7 +9,7 @@ from datetime import datetime
 import time
 
 from pipeline import check_reuse, load_policy, number, probe, read, render_audio, save
-from audio_events import DEFAULT_FLOOR, catalog, insert, prepare, playback_wave, cache_wave
+from audio_events import catalog, insert, prepare, playback_wave, cache_wave
 
 
 def emit(progress, message):
@@ -55,7 +55,9 @@ def reused(path, src):
     return folder, check_reuse(folder, src)
 
 
-def saved_settings(folder, plan):
+def saved_settings(folder, plan, rules=None):
+    if rules is None:
+        rules, _ = load_policy()
     if 'edits' not in plan:
         file = folder/'音频编辑.json'
         if file.is_file():
@@ -64,12 +66,13 @@ def saved_settings(folder, plan):
                 if key in changes:
                     plan.setdefault(key,changes[key])
     plan.setdefault('edits',{})
-    plan.setdefault('min_dbfs',DEFAULT_FLOOR)
+    plan.setdefault('min_dbfs',rules.floor)
     return plan
 
 
 def analyze(a):
     """Only this command runs recognition in the native editor."""
+    rules, _ = load_policy()
     src = Path(a.source).resolve(strict=True)
     emit(.001, "核对原片音轨")
     info = probe(src)
@@ -84,15 +87,14 @@ def analyze(a):
         folder = run_job(src, Path(a.bank).resolve(strict=True), parent,
                          progress=lambda f,m:emit(.01+.95*f,m))
     doc = read(folder/"events.json")
-    rules, _ = load_policy()
     offset=info["audio_offset"]+number(rules.AUDIO_SHIFT_MS,"AUDIO_SHIFT_MS",-60000,60000)/1000
-    settings = saved_settings(folder, read(a.plan) if a.insert else {})
+    settings = saved_settings(folder, read(a.plan) if a.insert else {}, rules)
     settings['library']=a.library or a.bank
     new_id = None
     if a.insert:
         new_id = insert(folder, settings, a.library, a.insert, settings.pop('source_sec'),
                         offset,info['frames']/info['fps'])
-    events = prepare(folder,settings,receipt=True,progress=lambda f,m:emit(.96+.035*f,m))
+    events = prepare(folder,settings,merge_similar=rules.merge_similar,receipt=True,progress=lambda f,m:emit(.96+.035*f,m))
     receipt = dict(folder=str(folder), events=events, review=doc["meta"]["review"],
                    version=doc["meta"].get("version",""), fps=info["fps"],
                    offset=offset,inserted=new_id,additions=settings.get('additions',[]))
@@ -110,8 +112,9 @@ def solo(a):
         folder = folder.parent
     if Path(read(folder/'events.json')['meta']['source']).resolve()!=Path(a.source).resolve():
         raise ValueError("原片已切换，请重新载入")
-    settings = saved_settings(folder,read(a.plan))
-    events = prepare(folder,settings,progress=lambda f,m:emit(.08+.80*f,m))
+    rules, _ = load_policy()
+    settings = saved_settings(folder,read(a.plan),rules)
+    events = prepare(folder,settings,merge_similar=rules.merge_similar,progress=lambda f,m:emit(.08+.80*f,m))
     event = next((e for e in events if e['id']==a.solo),None)
     if event is None:
         raise ValueError('找不到选中的音效，请重新载入')
@@ -126,10 +129,9 @@ def preview(a):
     emit(.02, "核对试听时间线")
     plan = complete_plan(read(a.plan), probe(src))
     rules, _ = load_policy()
-    rules.KEEP_TAILS = False
     plan["audio_offset"] = plan["input"]["audio_offset"]+number(rules.AUDIO_SHIFT_MS,"AUDIO_SHIFT_MS",-60000,60000)/1000
     folder, _ = reused(a.reuse, src)
-    saved_settings(folder,plan)
+    saved_settings(folder,plan,rules)
     plan['library']=a.library
     dest = Path(a.receipt).parent / "试听"
     dest.mkdir(exist_ok=False)
@@ -154,14 +156,13 @@ def replay(a):
     plan = complete_plan(read(a.plan), probe(src))
     rules, code = load_policy()
     # The editor owns the output length, including the last manually kept frame.
-    rules.KEEP_TAILS = False
     shift = number(rules.AUDIO_SHIFT_MS, "AUDIO_SHIFT_MS", -60000, 60000) / 1000
     plan.update(source=str(src), output_video=str(target), audio_offset=plan["input"]["audio_offset"] + shift,
-                rule_sha256=hashlib.sha256(code.encode()).hexdigest(), reuse=bool(a.reuse),
+                preset_name=rules.name, rule_sha256=hashlib.sha256(code.encode()).hexdigest(), reuse=bool(a.reuse),
                 editor="PauseMeow Audio v0.1.0", upstream="PauseMeow v0.4.0", tail_frames=0)
     job = target.parent / (target.stem + "_声音") / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     job.mkdir(parents=True, exist_ok=False)
-    (job / "规则快照.txt").write_text(code, encoding="utf8")
+    (job / "剪辑预设.json").write_bytes(code.encode("utf8"))
     if a.reuse:
         emit(.04, "核对已有分轨与原声")
         folder, meta = reused(a.reuse, src)
@@ -170,7 +171,7 @@ def replay(a):
         folder = run_job(src, Path(a.bank).resolve(strict=True), job / "识别",
                          progress=lambda f, m: emit(.02 + .76 * f, m))
         meta = read(folder / "events.json")["meta"]
-    saved_settings(folder,plan)
+    saved_settings(folder,plan,rules)
     plan['library']=a.library or a.bank
     plan.update(recognition=str(folder), matched=meta["matched"], review=meta["review"],
                 recognition_seconds=time.monotonic() - start)

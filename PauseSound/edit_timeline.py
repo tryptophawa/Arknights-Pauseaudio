@@ -89,7 +89,7 @@ class Clock:
         frames=round(samples*self.fps/SR)
         if round(frames*SR/self.fps)<samples:frames+=1
         return frames-self.frames
-    def locate(self,t):
+    def locate(self,t,group_start=None):
         i=bisect_right(self.edges,t)-1
         s=self.segments[i] if i>=0 else None
         visible=s is not None and t<s['hi']
@@ -97,19 +97,22 @@ class Clock:
         edge=s['stop'] if s is not None else 0
         inside = self.crop_samples[0] <= t < self.crop_samples[1]
         cut_frame = side = None
+        carry_delay = None
         if not visible and inside:
             # Compare the original sound onset with the two original boundaries.
             # First/last crop boundaries aren't pause edits. Ties go left.
             choices = []
             if s is not None:
                 choices.append((t-s['hi'], s['end'], 'left', s['stop']))
+                if group_start is not None and group_start < s['hi']:
+                    carry_delay = (t-s['hi'])/SR
             if i+1 < len(self.segments):
                 right=self.segments[i+1]
                 choices.append((right['lo']-t, right['start'], 'right', right['dst']))
             _,cut_frame,side,edge=min(choices)
         return dict(source=t/SR+self.offset,kept=visible,at=dest/SR if visible else None,
             in_source=self.first_sample<=t<self.end_sample, in_range=inside,
-            cut_frame=cut_frame,cut_side=side,
+            cut_frame=cut_frame,cut_side=side,carry_delay=carry_delay,
             cut_source=cut_frame/self.fps if cut_frame is not None else None,
             seam=edge/SR,speed=s['speed'] if visible else None,ratio=s['ratio'] if visible else None,
             span=s['index'] if visible else None,near_cut=any(abs(t/SR+self.offset-a)<.12 or

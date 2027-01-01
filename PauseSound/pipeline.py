@@ -1,29 +1,20 @@
 """PauseSound. The detector, matcher and editor exchange files, never game state."""
 from pathlib import Path
 from datetime import datetime
-import argparse,hashlib,json,os,subprocess,sys,time,types,shutil,tempfile
+import argparse,hashlib,json,os,subprocess,sys,time,shutil,tempfile
 import numpy as np
 import soundfile as sf
 from edit_timeline import make_plan
 from sound_edit import render_audio,number
 from video import probe,render
 from overview import overview
+from edit_preset import load_policy
 
 ROOT=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
 os.environ['PATH']=str(ROOT)+os.pathsep+os.environ.get('PATH','')
-RULES=ROOT/'sound_rules.py'
 HUD_NAMES=['1倍.png','2倍.png','继续.png','暂停.png']
 def read(p):return json.loads(Path(p).read_text(encoding='utf-8-sig'))
 def save(p,d):Path(p).write_text(json.dumps(d,ensure_ascii=False,indent=2,allow_nan=False),encoding='utf8')
-def load_policy():
-    # Never import scripts from the selected bank, recording or saved result.
-    text=RULES.read_text(encoding='utf-8-sig')
-    policy=types.ModuleType('sound_rules');policy.__file__=str(RULES)
-    exec(compile(text,str(RULES),'exec'),policy.__dict__)
-    if not all(callable(getattr(policy,k,None)) for k in ('choose','background')):
-        raise ValueError('sound_rules.py 需要定义 choose 和 background')
-    return policy,text
-
 def detector_bin():
     for f in (ROOT/'detector.exe',ROOT/'detector'/'target'/'release'/'detector.exe'):
         if f.is_file():return f
@@ -87,10 +78,11 @@ def _run(source,output,tmp,*,bank=None,hud=None,reuse=None,auto=True,speeds=(),c
     src=Path(source).resolve();root=Path(output).resolve()
     if bank and root.is_relative_to(Path(bank).resolve()):raise ValueError("请将结果保存到模板库之外")
     if not reuse and not plan_only and (not bank or not Path(bank).is_dir()):raise ValueError("需要自备音效模板目录或旧分轨")
+    rules,code=load_policy()
+    auto=auto and rules.pause['enabled']
     if auto and not cuts_file:hud_folder(hud);detector_bin()
     for tool in ('ffmpeg','ffprobe'):
         if not shutil.which(tool):raise ValueError(f"请将 {tool} 放到程序目录或加入系统 PATH")
-    rules,code=load_policy()
     emit(.002,'读取原片和音画时间差')
     original=probe(src);m=original;picture=src
     if original['vfr']:
@@ -101,11 +93,11 @@ def _run(source,output,tmp,*,bank=None,hud=None,reuse=None,auto=True,speeds=(),c
         if m['vfr']:raise ValueError("整理时间戳后仍不是固定帧率")
     fps=m['fps']
     if not m['has_audio'] and not plan_only:raise ValueError("原片没有音轨，无法识别")
-    speeds=list(rules.SPEEDS)+list(speeds);cuts=list(rules.CUTS)+list(cuts);keep=list(rules.KEEP)+list(keep)
+    rules.KEEP_TAILS = True  # Only the standalone renderer can extend the last frame.
     make_plan(m['frames'],fps,cuts=cuts,keep=keep,speeds=speeds)
     output=root/(src.stem[:40]+'_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
     output.mkdir(parents=True,exist_ok=False)
-    (output/'规则快照.txt').write_text(code,encoding='utf8')
+    (output/'剪辑预设.json').write_bytes(code.encode('utf8'))
     mark=time.monotonic()
     if cuts_file:
         raw=read(cuts_file);save(output/'暂停检测.json',raw)

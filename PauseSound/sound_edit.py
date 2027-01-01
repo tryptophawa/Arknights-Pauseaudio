@@ -1,4 +1,4 @@
-"""Render an edit from immutable stems. The user policy is loaded only from the app directory."""
+"""Render an edit from immutable stems. Use one preset for the entire render."""
 from pathlib import Path
 from fractions import Fraction
 import math,subprocess,json,csv
@@ -27,6 +27,11 @@ def event_rule(e, when, rules, edit):
         rule=dict(rule)
     else:
         rule=dict(mode=mode)
+        if not when['kept']:
+            rule['at']=when['seam']
+    # A manual position/length is incompatible with following the entire timeline.
+    if rule.get('mode')=='timeline' and (edit.get('at') is not None or edit.get('offset_ms') or edit.get('limit_ms')):
+        rule['mode']='natural'
         if not when['kept']:
             rule['at']=when['seam']
     if edit.get('at') is not None:
@@ -107,12 +112,12 @@ def _route(stems,clock,spans,original,edits,rules):
     groups={}
     for e in stems:
         t=e['sample']
-        when=clock.locate(t)
+        g=groups.setdefault(e['group'],dict(start=t,end=t,count=0,changed=False,has_original=False))
+        when=clock.locate(t,g['start'])
         edit=edits.get(str(e['id']),{})
         rule=event_rule({k:v for k,v in e.items() if k!='_parts'},when,rules,edit)
         if not isinstance(rule,dict) or set(rule)-{'mode','at','offset_ms','gain','max_seconds'}:
             raise ValueError(f"未识别的音频规则 {rule}")
-        g=groups.setdefault(e['group'],dict(start=t,end=t,count=0,changed=False,has_original=False))
         g['end']=max(g['end'],round(e['end']*SR))
         g['count']+=1
         if not e['manual']:
@@ -239,18 +244,18 @@ def render_audio(folder,out,plan,rules,progress,cancel=None,*,event_writer=None)
     folder=Path(folder)
     clock=Clock(plan,plan['audio_offset'])
     fade=round(number(rules.FADE_MS,'FADE_MS',0,100)*SR/1000)
-    floor=number(plan.get('min_dbfs',DEFAULT_FLOOR),'最低响度',-72,-24)
+    floor=number(plan.get('min_dbfs',getattr(rules,'floor',DEFAULT_FLOOR)),'最低响度',-72,-24)
     def update(f,m):
         if cancel and cancel.is_set():raise InterruptedError("已取消音频重建")
         progress(f,m)
-    stems=prepare(folder,plan,progress=lambda f,m:update(.22*f,m))
-    original=(folder/'原声.wav').is_file()
+    stems=prepare(folder,plan,merge_similar=getattr(rules,'merge_similar',True),progress=lambda f,m:update(.22*f,m))
+    original=getattr(rules,'preserve',True) and (folder/'原声.wav').is_file()
     if not stems and not original:raise ValueError('没有可用的原声或已匹配分轨')
     spans=_unit_spans(clock)
     groups=_route(stems,clock,spans,original,plan.get('edits',{}),rules)
     mix=np.zeros((clock.length,2),'f')
     update(.23,'保留未剪原声，按原片重叠组划分重建区间')
-    runs=_original(folder,mix,clock,spans,groups,fade)
+    runs=_original(folder,mix,clock,spans,groups,fade) if original else []
     keep_tails=getattr(rules,'KEEP_TAILS',False)
     rows=[];bg={}
     for i,e in enumerate(stems):
@@ -332,6 +337,14 @@ def render_audio(folder,out,plan,rules,progress,cancel=None,*,event_writer=None)
     if tail_frames:
         mix.resize((round((clock.frames+tail_frames)*SR/clock.fps),2))
     update(.96,"核对峰值，保存 48 kHz 混音")
+    # Apply one gain to both the untouched recording and the reconstructed groups.
+    scale=1.
+    boost_db=getattr(rules,'max_boost_db',0)
+    if boost_db:
+        high=max((float(np.max(np.abs(mix[i:i+SR*10]))) for i in range(0,len(mix),SR*10)),default=0.)
+        if 0 < high < .98:
+            scale=min(10**(boost_db/20.),.98/high)
+            mix*=scale
     peak,limited=_protect(mix)
     sf.write(out/'成片混音.wav',mix,SR,subtype='FLOAT')
     fields=['id','label','name','source','mode','gain','output_sample','output_sec','samples','trigger_kept','group',
@@ -344,7 +357,7 @@ def render_audio(folder,out,plan,rules,progress,cancel=None,*,event_writer=None)
                     '模板速度选择','匹配初速','精修后倍率','采用的模板倍率','采用的速度漂移','完整播完','增益模式'])
         for row in rows:
             w.writerow(["'"+str(row[k]) if k in ('label','name') and str(row[k]).lstrip().startswith(('=','+','-','@')) else row[k] for k in fields])
-    audit=dict(samples=len(mix),tail_frames=tail_frames,peak_before=peak,scale=1.,limited_ranges=limited,
+    audit=dict(samples=len(mix),tail_frames=tail_frames,peak_before=peak,scale=scale,limited_ranges=limited,
                min_dbfs=floor,window_ms=50,events=rows,groups=groups,original_runs=runs,
                original_samples=sum(r['samples'] for r in runs),residual_in_mix=False,
                background=[dict(index=i,rule=rule) for i,rule in sorted(bg.items())])

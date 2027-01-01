@@ -105,7 +105,7 @@ pub struct Changes {
     #[serde(default)] pub additions:Vec<serde_json::Value>,
     pub separate:Option<Vec<u64>>,
 }
-pub fn default_floor()->f64 { -42. }
+pub fn default_floor()->f64 { crate::preset::active().audio.min_dbfs }
 impl Default for Changes {
     fn default()->Self {
         Self{edits:BTreeMap::new(),speeds:String::new(),min_dbfs:default_floor(),additions:vec![],separate:Some(vec![])}

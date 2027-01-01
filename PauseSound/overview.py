@@ -26,9 +26,9 @@ def overview(folder,plan,raw):
     <section id="players"><div class="views">{views}</div>{extra}
     <small>点下表的回看按钮，两边会定位到切口前约一秒。请分别播放。浏览器无法解码原片时可用本地播放器核对。</small></section>
     <section><h2>按原片时间变速</h2><ul>{rates or '<li>未设置变速</li>'}</ul>
-    <h2>实际剪掉的区间</h2><p>结束帧保留。想撤销某处自动剪切，可在 sound_rules.py 的 KEEP 填入原片起止秒数。操作界面、接管提示和战斗结束前的片段值得单独核查。</p>
+    <h2>实际剪掉的区间</h2><p>结束帧保留。想撤销某处自动剪切，可以在工作页调整该段的删留。操作界面、接管提示和战斗结束前的片段值得单独核查。</p>
     <table><tr><th>序号</th><th>PauseMeow 分类</th><th>原片秒数</th><th>删除量</th><th>成片位置</th><th></th></tr>{''.join(rows)}</table>
-    <p><a href="时间线.json">时间线</a>　<a href="规则快照.txt">本次规则</a></p></section>
+    <p><a href="时间线.json">时间线</a>　<a href="剪辑预设.json">本次规则</a></p></section>
     <script>function seek(a,b){{for(const [id,t] of [['src',a],['dest',b]]){{const p=document.getElementById(id);if(p){{p.pause();p.currentTime=Math.max(0,t-1)}}}}document.getElementById('players').scrollIntoView()}}</script></html>"""
     (folder/'剪点核对.html').write_text(body,encoding='utf8')
 if __name__=='__main__':

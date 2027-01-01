@@ -303,8 +303,8 @@ impl App {
             if !self.sound_editor.closed[0]{
                 theme::属性行(ui,"最低响度",&mut floor,-72.0..=-24.0,"dBFS",1,false,
                     "按每声最响的 50 毫秒计算。越接近 0，弱音补得越响。静音和删除优先。");
-                ui.label(RichText::new("未剪处保留原声，弱音只补差额。剪切、变速或编辑时重建整组。").size(12.).color(muted))
-                    .on_hover_text("暂停前的尾音顺延。暂停中起音对齐原片最近剪点。相交关系沿原片一直追到最后一声。");
+                ui.label(RichText::new(format!("当前预设「{}」",crate::preset::active().name)).size(12.).color(muted))
+                    .on_hover_text("预设决定原声保留、剪点对齐和变速方式。");
             }
             if floor!=before{
                 if let Some(s)=&mut self.sound_editor.session{s.changes.min_dbfs=(floor as f64*10.).round()/10.;}
@@ -321,11 +321,6 @@ impl App {
             if changed{self.保存音频修改();}
         });
         ui.add_space(4.);
-        if ui.button("打开音频规则").clicked(){
-            if let Err(e)=std::process::Command::new("notepad.exe").arg(crate::pause_sound::rules_path()).spawn(){
-                self.sound_editor.error=Some(e.to_string());
-            }
-        }
         if let Some(msg)=&self.重放设置提示{ui.colored_label(ui.visuals().warn_fg_color,msg);}
     }
 
@@ -449,7 +444,7 @@ impl App {
             let text=if edit.mute {"已静音".to_owned()}else if dest>=view.duration {"超出成片末尾".to_owned()}
                 else if let Some((frame,left))=pos.cut{format!("成片  {}    暂停{} · 第 {frame} 帧",time(dest),if left{"起点"}else{"终点"})}
                 else {format!("预计成片  {}",time(dest))};
-            ui.label(RichText::new(text).color(accent(ui))).on_hover_text("按默认规则估算。手写规则以试听混音为准。");
+            ui.label(RichText::new(text).color(accent(ui))).on_hover_text("位置为估算值，预设的实际效果以试听混音为准。");
         } else if view.plan.is_some(){ui.colored_label(theme::警示色(ui),"超出本次导出范围");}
         if let Some(detail)=editor.mix.as_ref().filter(|_|view.plan.as_deref()==Some(editor.mix_plan.as_str()))
             .and_then(|mix|mix.detail(id)){
