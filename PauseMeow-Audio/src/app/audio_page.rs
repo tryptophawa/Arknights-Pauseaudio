@@ -25,6 +25,8 @@ pub(super) struct Editor {
     pub test_file:Option<String>,
     mix:Option<Mix>,
     mix_plan:String,
+    pr_events_only:bool,
+    pr_file:Option<PathBuf>,
     selected:usize,
     filter:usize,
     query:String,
@@ -169,6 +171,10 @@ impl App {
                     self.sound_editor.feedback="已添加并保存。相同起音的相似音效会合成一条。".into();
                 }
             }
+            Ok(Outcome::Premiere(path))=>{
+                editor.feedback=format!("PR 导出完成，导入 {}",path.display());
+                editor.pr_file=Some(path);
+            }
             Ok(Outcome::Rendered(mix))=>{
                 editor.mix=Some(mix);
                 editor.feedback="试听混音已生成。可以从选中事件附近或片头播放。".into();
@@ -186,6 +192,29 @@ impl App {
         let speeds=crate::pause_sound::parse_speeds(&self.pause_sound.speeds)?;
         let fps=self.sound_editor.session.as_ref().map_or(a.fps as f64,|s|s.fps);
         Ok((range,bridge::plan(&keeps,fps,&speeds)?))
+    }
+
+    pub(super) fn PR导出按钮(&mut self,ui:&mut egui::Ui){
+        let ready=self.sound_editor.session.is_some() && self.analysis.is_some();
+        let busy=self.exporting || self.sound_editor.task.is_some() || self.重放路径选择.is_some();
+        if ui.add_enabled(ready && !busy,egui::Button::new("导出 PR 时间线"))
+            .on_hover_text("按当前删留、范围和变速导出 XML、独立音效和原声，保存到原片旁的「原片名_PR」。")
+            .on_disabled_hover_text("请等待画面分析完成，并在音频页识别或载入分轨。")
+            .clicked(){
+            let view=View::new(self);
+            self.当前页=页面::音频;
+            if let Some(plan)=view.plan {
+                self.启动音频任务(Action::Premiere(self.pause_sound.events.clone(),plan,
+                    self.sound_editor.pr_events_only));
+            } else {self.sound_editor.error=view.error;}
+        }
+        if let Some(xml)=&self.sound_editor.pr_file {
+            if ui.button("打开 PR 目录").on_hover_text(xml.display().to_string()).clicked(){
+                if let Some(dir)=xml.parent(){
+                    let _=std::process::Command::new("explorer.exe").arg(dir).spawn();
+                }
+            }
+        }
     }
 
     fn 保存音频修改(&mut self){
@@ -246,6 +275,13 @@ impl App {
             .hint_text("自备单条音效的文件夹").desired_width(f32::INFINITY));
         if path.lost_focus(){ self.保存重放设置(); }
         path.on_hover_text(&self.pause_sound.bank);
+        if ready {
+            let mut all=!self.sound_editor.pr_events_only;
+            if ui.add_enabled(!busy,egui::Checkbox::new(&mut all,"PR 导入完整模板库"))
+                .on_hover_text("默认把所有模板放进 PR 素材箱。大型库可取消勾选，只导出本片的独立音效和原声。").changed(){
+                self.sound_editor.pr_events_only=!all;
+            }
+        }
         ui.add_space(3.);
         if primary(ui,if ready{"重新识别音频"}else{"开始识别音频"},has && !busy){
             self.启动音频任务(Action::Recognize(self.pause_sound.bank.trim().to_owned()));
@@ -649,6 +685,7 @@ impl App {
                             self.音频完整导出=false;self.导出组展开[1]=true;
                             self.当前页=页面::导出;
                         }
+                        self.PR导出按钮(ui);
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center),|ui|self.音频底栏(ui,busy,&view));
                     });
                 }else{self.音频底栏(ui,busy,&view);}

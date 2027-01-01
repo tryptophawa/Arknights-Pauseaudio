@@ -120,6 +120,9 @@ impl App {
                     if 深 { ui.visuals().text_color() } else { 色.文本主色 },
                 );
                 ui.add_space(10.0);
+                self.PR导出按钮(ui);
+                ui.small("按音频页设置生成 XML。可在 Premiere Pro 中导入。");
+                ui.add_space(10.0);
                 ui.label(egui::RichText::new(T::导出_发布).size(12.0).color(弱));
                 ui.label(egui::RichText::new(T::导出_云).size(12.0).color(弱));
                 ui.add_space(6.0);

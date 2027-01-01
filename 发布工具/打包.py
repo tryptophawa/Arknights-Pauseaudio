@@ -28,7 +28,7 @@ def licenses():
     items['HUD-MIT.txt']=mit.replace('2026 muimuiYoHo','2026 liemark')
     ui=(PM/'src/ui_text.rs').read_text(encoding='utf8')
     items['Noto-OFL.txt']=ui.split('pub const OFL_原文: &str = r#"',1)[1].split('"#;',1)[0]
-    cmd=['cargo','metadata','--locked','--offline','--format-version','1','--filter-platform','x86_64-pc-windows-msvc']
+    cmd=['cargo','metadata','--locked','--offline','--format-version','1','--filter-platform',os.environ.get('CARGO_BUILD_TARGET','x86_64-pc-windows-msvc')]
     info=json.loads(subprocess.check_output(cmd+['--manifest-path',str(PM/'Cargo.toml')],cwd=ROOT))
     texts=defaultdict(list)
     records=[]

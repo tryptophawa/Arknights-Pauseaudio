@@ -235,7 +235,7 @@ def _protect(mix):
             x*=np.minimum(curve,safe)[:,None]
     return peak,clips
 
-def render_audio(folder,out,plan,rules,progress,cancel=None):
+def render_audio(folder,out,plan,rules,progress,cancel=None,*,event_writer=None):
     folder=Path(folder)
     clock=Clock(plan,plan['audio_offset'])
     fade=round(number(rules.FADE_MS,'FADE_MS',0,100)*SR/1000)
@@ -298,6 +298,10 @@ def render_audio(folder,out,plan,rules,progress,cancel=None):
                     if boost or edit.get('level_dbfs') is not None:
                         gain=10**((effective-measured)/20.)
                     length=len(data)
+                    if event_writer is not None:
+                        # Export the whole event, including those normally heard in
+                        # the untouched recording. Keep sub-frame sample placement.
+                        event_writer(e, max(0, onset), data, gain)
                     if direct:
                         # Keep the actual recording in place. Add only the difference
                         # from the component already present at this source position.
