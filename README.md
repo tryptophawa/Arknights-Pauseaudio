@@ -4,6 +4,20 @@
 
 注：必须自己找明日方舟的音频模板库，至于这个模板库怎么来我就不知道了
 
+## PR 导出版本
+
+兼容目标为 Adobe Premiere Pro 2023（23.x）及以上。导出 FCP 7 XML 和独立音轨。MKV 等容器中的常规 H.264 优先换封装，其他需要兼容处理的素材会生成独立的 H.264 MP4 副本。
+
+在「音频」或「导出」页点 **导出 PR 时间线**，把生成的 Premiere.xml 导入 Premiere Pro。默认包含完整模板库、独立音效、视频保留段、跟随画面的参考声和未拆分的原始录音。详见[导出到 Premiere Pro](使用说明.md#导出到-premiere-pro)。
+
+有现成分轨和逐帧计划时，可直接执行以下命令。计划使用本项目生成的「时间线.json」或「测试样例」的 plan.json。指定 --library 可以更换模板库，--events-only 可跳过素材箱中的完整模板库。
+
+```powershell
+.\.venv\Scripts\python.exe PauseSound/native_bridge.py --premiere --source 录屏.mp4 --reuse 识别目录/events.json --plan 时间线.json --library 模板目录 --result-root PR输出
+```
+
+数据由 PauseSound/premiere.py 和 premiere_xml.py 写出。桌面程序以音频页当前剪辑计划为准。新旧便携版请分目录解压，避免混用不同版本的音频桥。
+
 ## 从源码构建
 
 这是完整的源码树，如果你是日常使用，不需要再次下载上游或打补丁。

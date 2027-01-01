@@ -196,6 +196,8 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--recognize", action="store_true")
     action.add_argument("--preview", action="store_true")
+    action.add_argument("--premiere", action="store_true", help="为 Premiere Pro 2023 (23.x) 及以上导出 XML 和独立音效")
+    parser.add_argument("--events-only", action="store_true", help="跳过未使用的模板库素材")
     action.add_argument("--solo",type=int)
     action.add_argument("--catalog", action="store_true")
     action.add_argument("--insert")
@@ -221,6 +223,29 @@ def main():
             analyze(args)
         elif args.recognize:
             analyze(args)
+        elif args.premiere:
+            if not (args.reuse and args.plan):
+                raise ValueError("PR 导出需要已载入的分轨和剪辑计划")
+            from premiere import export_project
+            src = Path(args.source).resolve(strict=True)
+            emit(.01, "核对 Premiere Pro 2023 (23.x) 及以上版本的时间线和原片")
+            plan = complete_plan(read(args.plan), probe(src))
+            if plan.get("source") and Path(plan["source"]).resolve() != src:
+                raise ValueError("剪辑计划与当前原片不一致")
+            folder, meta = reused(args.reuse, src)
+            rules, _ = load_policy()
+            rules.KEEP_TAILS = False
+            saved_settings(folder, plan)
+            plan.update(source=str(src), recognition=str(folder),
+                        library=args.library or plan.get("library") or meta.get("bank"),
+                        audio_offset=plan["input"]["audio_offset"] +
+                        number(rules.AUDIO_SHIFT_MS, "AUDIO_SHIFT_MS", -60000, 60000)/1000)
+            parent = Path(args.result_root) if args.result_root else src.parent / (src.stem + "_PR")
+            xml = export_project(folder, parent, plan, rules, emit, include_bank=not args.events_only)
+            if args.receipt:
+                save(args.receipt, str(xml))
+            emit(1, f"PR 时间线已保存到 {xml}")
+            print("RESULT", xml, flush=True)
         elif args.preview:
             if not (args.reuse and args.plan and args.receipt):
                 raise ValueError("试听需要已有分轨、时间线和临时文件")

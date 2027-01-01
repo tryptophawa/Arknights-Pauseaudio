@@ -151,6 +151,7 @@ def _metadata(path, cancel):
         if round(float(rotation)) % 180 == 90:
             width, height = height, width
         return dict(fps=float(fps), frames=frames, width=width, height=height,
+                    video_codec=v.get("codec_name"), pixel_format=v.get("pix_fmt"),
                     duration=duration, audio_offset=a0-v0, vfr=not bool(valid), has_audio=a is not None)
 
 
@@ -211,6 +212,13 @@ def _graph(spans, frames, rate):
             "pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p"), total
 
 
+def filter_script_flag():
+    version=subprocess.check_output([_exe('ffmpeg'),'-version'],
+        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).split()
+    major=version[2].lstrip(b'n').split(b'.')[0] if len(version)>2 else b''
+    return '-filter_script:v' if major.isdigit() and int(major)<7 else '-/filter:v'
+
+
 def render(video: Path, wav: Path, out: Path, spans: list[dict], fps: float,
            progress=None, cancel=None, *, tail_frames: int = 0) -> None:
     """Write an H.264/AAC MP4 atomically. WAV is already in output time."""
@@ -245,10 +253,7 @@ def render(video: Path, wav: Path, out: Path, spans: list[dict], fps: float,
         script = work / "timeline.txt"
         script.write_text(graph,encoding="ascii")
         temp = work / "result.mp4"
-        version=subprocess.check_output([_exe('ffmpeg'),'-version'],
-            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).split()
-        major=version[2].lstrip(b'n').split(b'.')[0] if len(version)>2 else b''
-        graph_flag='-filter_script:v' if major.isdigit() and int(major)<7 else '-/filter:v'
+        graph_flag=filter_script_flag()
         base = ["-nostdin","-y","-nostats","-progress","pipe:1","-i",video,"-i",wav,
                 "-map","0:V:0","-map","1:a:0",graph_flag,script,
                 "-af",f"apad=whole_len={samples},atrim=end_sample={samples}",

@@ -282,9 +282,10 @@ impl Template{
 pub enum Action {
     Recognize(String), Load(String), Mix(String,String), Catalog(String),
     Solo(String,String,u64),
+    Premiere(String,String,bool),
     Insert{events:String,plan:String,library:String,template:String},
 }
-pub enum Outcome { Loaded(Session), Rendered(Mix), Catalog(String,Vec<Template>), Inserted(Session), Solo(PathBuf,u64) }
+pub enum Outcome { Premiere(PathBuf), Loaded(Session), Rendered(Mix), Catalog(String,Vec<Template>), Inserted(Session), Solo(PathBuf,u64) }
 pub struct Task {
     pub state:Arc<Mutex<Shared>>,
     pub cancel:Arc<AtomicBool>,
@@ -300,7 +301,8 @@ impl Task {
         let cancel=Arc::new(AtomicBool::new(false));
         let (tx,rx)=mpsc::channel();
         let name=match &what {Action::Recognize(_)=>"识别音频",Action::Load(_)=>"载入分轨",Action::Mix(..)=>"生成试听",
-            Action::Catalog(_)=>"读取模板库", Action::Insert{..}=>"添加音效", Action::Solo(..)=>"单听分轨"};
+            Action::Catalog(_)=>"读取模板库", Action::Insert{..}=>"添加音效", Action::Solo(..)=>"单听分轨",
+            Action::Premiere(..)=>"导出 PR 工程"};
         let shared=state.clone();
         let flag=cancel.clone();
         std::thread::spawn(move||{
@@ -313,7 +315,7 @@ impl Task {
                 let receipt=work.0.join("收据.json");
                 let mut cmd=bridge::audio_command(&exe,&ff)?;
                 cmd.arg("--source").arg(&source).arg("--receipt").arg(&receipt);
-                if matches!(&what,Action::Load(_)|Action::Mix(..)|Action::Solo(..)) && !bank.trim().is_empty(){
+                if matches!(&what,Action::Load(_)|Action::Mix(..)|Action::Solo(..)|Action::Premiere(..)) && !bank.trim().is_empty(){
                     cmd.arg("--library").arg(bank.trim());
                 }
                 match &what {
@@ -326,11 +328,14 @@ impl Task {
                         cmd.arg("--insert").arg(template).arg("--library").arg(library)
                             .arg("--reuse").arg(events).arg("--plan").arg(p);
                     }
-                    Action::Mix(events,plan)|Action::Solo(events,plan,_)=>{
+                    Action::Mix(events,plan)|Action::Solo(events,plan,_)|Action::Premiere(events,plan,_)=>{
                         let p=work.0.join("计划.json");
                         fs::write(&p,plan).map_err(|e|e.to_string())?;
                         if let Action::Solo(_,_,id)=&what{cmd.arg("--solo").arg(id.to_string());}
-                        else{cmd.arg("--preview");}
+                        else if let Action::Premiere(_,_,events_only)=&what {
+                            cmd.arg("--premiere");
+                            if *events_only {cmd.arg("--events-only");}
+                        } else {cmd.arg("--preview");}
                         cmd.arg("--reuse").arg(events).arg("--plan").arg(p);
                     }
                 }
@@ -339,6 +344,7 @@ impl Task {
                     Action::Catalog(bank)=>Ok(Outcome::Catalog(bank,read(&receipt)?)),
                     Action::Insert{..}=>Ok(Outcome::Inserted(read(&receipt)?)),
                     Action::Solo(_,_,id)=>Ok(Outcome::Solo(read(&receipt)?,id)),
+                    Action::Premiere(..)=>Ok(Outcome::Premiere(read(&receipt)?)),
                     Action::Mix(..)=>{
                         let info=read(&receipt)?;
                         Ok(Outcome::Rendered(Mix{work,info}))

@@ -60,7 +60,8 @@ fn main() {
     let Ok(out) = std::env::var("OUT_DIR").map(PathBuf::from) else {
         return;
     };
-    let Some(rc) = 找_rc() else {
+    let gnu = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu");
+    let Some(rc) = (if gnu { Some(PathBuf::from("windres.exe")) } else { 找_rc() }) else {
         println!("cargo:warning=找不到 Windows SDK 的 rc.exe，跳过图标嵌入（功能不受影响）");
         return;
     };
@@ -91,12 +92,12 @@ fn main() {
 
     // ── 编译 .res ──
     let res文件 = out.join("app.res");
-    match Command::new(&rc)
-        .current_dir(&out)
-        .arg("/fo")
-        .arg("app.res")
-        .arg("app.rc")
-        .output()
+    let args = if gnu {
+        &["-O", "coff", "-i", "app.rc", "-o", "app.res"][..]
+    } else {
+        &["/fo", "app.res", "app.rc"][..]
+    };
+    match Command::new(&rc).current_dir(&out).args(args).output()
     {
         Ok(o) if o.status.success() => {
             // 直接把 .res 的绝对路径交给链接器，**不用** `link-search` +
